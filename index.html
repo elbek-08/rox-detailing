@@ -164,6 +164,11 @@ label.f{display:block;font-size:15px;font-weight:600;color:var(--mu);margin:12px
 .pw{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
 button.pill{border:0;cursor:pointer;font-family:inherit;line-height:1.3;min-height:30px}
 button.pill.n{border:1px dashed var(--line)}
+button.pill{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;font-size:15px}
+.pill svg{width:15px;height:15px;flex:none}
+.chip.srt{border-color:var(--gold);color:var(--gold2);display:inline-flex;align-items:center;gap:6px}
+.chip.srt svg{width:18px;height:18px}
+.chip.srt.on{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#1a1405}
 .pill.g{background:rgba(46,204,113,.15);color:var(--gr)}
 </style>
 </head>
@@ -221,11 +226,11 @@ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.
 moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
 out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
 money:'<circle cx="12" cy="12" r="9"/><path d="M14.5 9a2.6 2.6 0 0 0-2.5-1.5c-1.6 0-2.8.9-2.8 2.2 0 3 5.6 1.4 5.6 4.3 0 1.4-1.3 2.3-2.9 2.3a3 3 0 0 1-2.9-1.7M12 6v1.5M12 17v1.5"/>',
-down:'<path d="M12 4v13M6 12l6 6 6-6"/>',up:'<path d="M12 20V7M6 12l6-6 6 6"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',refresh:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>'
+down:'<path d="M12 4v13M6 12l6 6 6-6"/>',up:'<path d="M12 20V7M6 12l6-6 6 6"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',refresh:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>'
 };
 function ic(n){return'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(IC[n]||'')+'</svg>'}
 var S={user:null,services:[],staff:[],cars:[],stock:[],shop:[],orders:[],settings:{fixed_monthly_expenses:0},page:'stats',loaded:false,maps:{},mats:[],sm:{}};
-var UI={per:'w',bk:'s',cw:'r',sel:null,ord:{q:'',st:'',rg:'',lim:30,view:'l'},car:{q:'',lim:40},svc:{q:'',cat:'',sort:'name',lim:40,sel:false,picked:{}},tm:{q:''},stk:{q:'',low:false,lim:50,tab:'st'}};
+var UI={per:'w',bk:'s',cw:'r',sel:null,ord:{q:'',st:'',rg:'',lim:30,view:'l',sd:false},car:{q:'',lim:40},svc:{q:'',cat:'',sort:'name',lim:40,sel:false,picked:{}},tm:{q:''},stk:{q:'',low:false,lim:50,tab:'st'}};
 var PAGES=[['stats','Итоги','stats','Статистика'],['orders','Заказы','orders','Заказы'],['cars','Авто','car','Авто и клиенты'],['services','Услуги','svc','Услуги'],['team','Команда','team','Команда'],['stock','Склад','box','Склад']];
 var SEP=' › ';
 function svcParse(s){var i=s.name.indexOf(SEP);return i>0?{cat:s.name.slice(0,i).trim(),title:s.name.slice(i+SEP.length).trim()}:{cat:'',title:s.name}}
@@ -338,13 +343,14 @@ var STS=['Новый','В работе','Готово','Оплачено'];
 function orderFilter(){var o=UI.ord,q=o.q.trim().toLowerCase(),qd=digits(q),from='';var t=today();if(o.rg==='d')from=t;else if(o.rg==='w')from=addDays(t,-6);else if(o.rg==='m')from=addDays(t,-29);
 return S.orders.filter(function(x){if(o.st==='__arch'){if(!x.archived_at)return false}else{if(x.archived_at)return false;if(o.st&&x.status!==o.st)return false}if(from&&x.date<from)return false;if(!q)return true;var c=S.maps.cars[x.client_car_id]||{},v=S.vp[x.service_id],sp=S.sp[x.staff_id];
 var hay=((c.client_name||'')+' '+(c.make||'')+' '+(c.model||'')+' '+(c.plate||'')+' '+(v?v.title+' '+v.cat:'')+' '+(sp?sp.name:'')).toLowerCase();
-if(hay.indexOf(q)>=0)return true;if(qd.length>=2&&digits(c.phone).indexOf(qd)>=0)return true;return false}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:(a.id<b.id?1:-1)})}
+if(hay.indexOf(q)>=0)return true;if(qd.length>=2&&digits(c.phone).indexOf(qd)>=0)return true;return false}).sort(function(a,b){if(o.sd){var ka=urg(a),kb=urg(b);if(ka!==kb)return ka-kb}return a.date<b.date?1:a.date>b.date?-1:(a.id<b.id?1:-1)})}
+function urg(o){var d=dlDays(o);if(d!==null)return d;return(o.status==='Новый'||o.status==='В работе')&&!o.archived_at?100000:200000}
 function archLeft(o){var d=Math.max(0,30-Math.floor((Date.now()-new Date(o.archived_at).getTime())/864e5));return d+' '+plural(d,'день','дня','дней')}
-function dlDays(o){if(!o.deadline||o.archived_at||o.status==='Оплачено')return null;var a=o.deadline.split('-'),b=today().split('-');return Math.round((Date.UTC(+a[0],+a[1]-1,+a[2])-Date.UTC(+b[0],+b[1]-1,+b[2]))/864e5)}
-function dlPill(o){if(o.archived_at||o.status==='Оплачено')return'';var d=dlDays(o);
-if(d===null)return'<button type="button" class="pill n" data-act="editDl" data-id="'+o.id+'">+ срок</button>';
-var c=d>=30?' g':d>=15?' y':' r';var t=d<0?'просрочено '+(-d)+' дн.':d===0?'сегодня':d+' дн.';
-return'<button type="button" class="pill'+c+'" data-act="editDl" data-id="'+o.id+'" aria-label="Срок сдачи: '+dshort(o.deadline)+'. Нажмите, чтобы изменить" title="Сдать до '+dshort(o.deadline)+'">'+t+'</button>'}
+function dlDays(o){if(!o.deadline||o.archived_at||o.status==='Оплачено'||o.status==='Готово')return null;var a=o.deadline.split('-'),b=today().split('-');return Math.round((Date.UTC(+a[0],+a[1]-1,+a[2])-Date.UTC(+b[0],+b[1]-1,+b[2]))/864e5)}
+function dlPill(o){if(o.archived_at||o.status==='Оплачено'||o.status==='Готово')return'';var d=dlDays(o);
+if(d===null)return'<button type="button" class="pill n" data-act="editDl" data-id="'+o.id+'" aria-label="Указать срок сдачи">'+ic('clock')+'срок</button>';
+var c=d>=30?' g':d>=15?' y':' r';var t=d<0?'просрочен '+(-d)+' дн':d===0?'сегодня':d+' дн';
+return'<button type="button" class="pill'+c+'" data-act="editDl" data-id="'+o.id+'" aria-label="Осталось '+d+' дн, сдать до '+dshort(o.deadline)+'. Изменить срок">'+ic('clock')+t+'</button>'}
 function dlChips(){return'<div class="chips" style="margin-top:8px">'+[[3,'+3 дня'],[7,'+7 дней'],[14,'+14 дней'],[30,'+30 дней']].map(function(x){return'<button type="button" class="chip" data-chip="deadline" data-v="'+addDays(today(),x[0])+'">'+x[1]+'</button>'}).join('')+'<button type="button" class="chip" data-chip="deadline" data-v="">Без срока</button></div>'}
 function notifyLink(c){var d=digits(c.phone);if(!d)return'';var wd=d.length===11&&d[0]==='8'?'7'+d.slice(1):d;var t='Здравствуйте, '+(c.client_name||'')+'! Ваш автомобиль '+carLabel(c)+' готов, можно забирать. ROX Detailing';return'<a class="cl wa" target="_blank" rel="noopener" href="https://wa.me/'+wd+'?text='+encodeURIComponent(t)+'">'+ic('wa')+'Сообщить: готово</a>'}
 function orderCard(o){var c=S.maps.cars[o.client_car_id]||{},v=S.vp[o.service_id],sp=S.sp[o.staff_id],ar=o.archived_at;
@@ -365,13 +371,13 @@ return'<div class="item"><div class="t"><div><div class="nm">'+esc(c.client_name
 +'<div class="acts">'+contact(c.phone)+(rdy?notifyLink(c):'')+'</div><div class="acts"><button class="btn sm" data-act="carOrder" data-id="'+id+'">'+ic('plus')+'Добавить услугу</button></div></div>'}).join('')+'</div>'}
 function ordBody(){return UI.ord.view==='c'?carsWork():ordersList()}
 function ordersList(){var l=orderFilter(),lim=UI.ord.lim;if(!l.length)return empty('orders',S.orders.length?'Ничего не найдено':'Заказов пока нет',S.orders.length?'Измените поиск или фильтры':'Нажмите «+», чтобы добавить первый заказ');
-return'<div class="mu" style="margin:0 0 10px">Найдено: '+l.length+'</div><div class="grid gl">'+l.slice(0,lim).map(orderCard).join('')+'</div>'+more(Math.min(lim,l.length),l.length,'ord')}
+return'<div class="mu" style="margin:0 0 10px">Найдено: '+l.length+(UI.ord.sd?' · сначала самые срочные':'')+'</div><div class="grid gl">'+l.slice(0,lim).map(orderCard).join('')+'</div>'+more(Math.min(lim,l.length),l.length,'ord')}
 PG.orders={html:function(){var o=UI.ord,car=o.view==='c',na=S.orders.filter(function(x){return x.archived_at}).length;
 return head('Заказы','<button class="btn" data-act="newOrder">'+ic('plus')+'Новый заказ</button>')
 +'<div class="seg" style="margin-bottom:12px"><button data-oview="l"'+(!car?' class="on"':'')+'>Все заказы</button><button data-oview="c"'+(car?' class="on"':'')+'>По машинам</button></div>'
 +'<div class="bar"><div class="srch">'+ic('search')+'<input id="oq" type="search" inputmode="search" placeholder="Имя, телефон, авто, номер, услуга" value="'+esc(o.q)+'" autocomplete="off"></div></div>'
 +(car?'':'<div class="chips" style="margin-bottom:6px" id="ost">'+[['','Все'],['Новый','Новый'],['В работе','В работе'],['Готово','Готово'],['Оплачено','Оплачено'],['__arch','Архив'+(na?' ('+na+')':'')]].map(function(x){return'<button class="chip'+(o.st===x[0]?' on':'')+'" data-ost2="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>'
-+'<div class="chips" style="margin-bottom:14px" id="org">'+[['','За всё время'],['d','Сегодня'],['w','Неделя'],['m','Месяц']].map(function(x){return'<button class="chip'+(o.rg===x[0]?' on':'')+'" data-org="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>')
++'<div class="chips" style="margin-bottom:14px" id="org"><button class="chip srt'+(o.sd?' on':'')+'" data-osd="1">'+ic('clock')+'По сроку</button>'+[['','За всё время'],['d','Сегодня'],['w','Неделя'],['m','Месяц']].map(function(x){return'<button class="chip'+(o.rg===x[0]?' on':'')+'" data-org="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>')
 +'<div id="list">'+ordBody()+'</div>'},
 bind:function(){$('#oq').addEventListener('input',debounce(function(e){UI.ord.q=e.target.value;UI.ord.lim=30;$('#list').innerHTML=ordBody()},220))}};
 function carsFilter(){var q=UI.car.q.trim().toLowerCase(),qd=digits(q);return S.cars.filter(function(c){if(!q)return true;if(((c.client_name||'')+' '+c.make+' '+(c.model||'')+' '+(c.plate||'')).toLowerCase().indexOf(q)>=0)return true;return qd.length>=2&&digits(c.phone).indexOf(qd)>=0}).sort(function(a,b){return(a.client_name||'').localeCompare(b.client_name||'','ru')})}
@@ -543,6 +549,7 @@ var b;
 if((b=t.closest('[data-stab]'))){UI.stk.tab=b.dataset.stab;render();return}
 if((b=t.closest('[data-per]'))){UI.per=b.dataset.per;chartSel=null;render();return}
 if((b=t.closest('[data-cw]'))){UI.cw=b.dataset.cw;render();return}
+if((b=t.closest('[data-osd]'))){UI.ord.sd=!UI.ord.sd;UI.ord.lim=30;b.classList.toggle('on',UI.ord.sd);$('#list').innerHTML=ordersList();return}
 if((b=t.closest('[data-oview]'))){UI.ord.view=b.dataset.oview;render();return}
 if((b=t.closest('[data-bk]'))){UI.bk=b.dataset.bk;document.querySelectorAll('[data-bk]').forEach(function(x){x.classList.toggle('on',x===b)});drawBk();return}
 if((b=t.closest('.cb'))){chartSel=b.dataset.d;drawChart();return}
