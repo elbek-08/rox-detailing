@@ -340,11 +340,11 @@ return S.orders.filter(function(x){if(o.st==='__arch'){if(!x.archived_at)return 
 var hay=((c.client_name||'')+' '+(c.make||'')+' '+(c.model||'')+' '+(c.plate||'')+' '+(v?v.title+' '+v.cat:'')+' '+(sp?sp.name:'')).toLowerCase();
 if(hay.indexOf(q)>=0)return true;if(qd.length>=2&&digits(c.phone).indexOf(qd)>=0)return true;return false}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:(a.id<b.id?1:-1)})}
 function archLeft(o){var d=Math.max(0,30-Math.floor((Date.now()-new Date(o.archived_at).getTime())/864e5));return d+' '+plural(d,'день','дня','дней')}
-function dlDays(o){if(!o.deadline||o.archived_at||o.status==='Оплачено'||o.status==='Готово')return null;var a=o.deadline.split('-'),b=today().split('-');return Math.round((Date.UTC(+a[0],+a[1]-1,+a[2])-Date.UTC(+b[0],+b[1]-1,+b[2]))/864e5)}
-function dlPill(o){if(o.archived_at||o.status==='Оплачено'||o.status==='Готово')return'';var d=dlDays(o);
-if(d===null)return'<button type="button" class="pill n" data-act="editDl" data-id="'+o.id+'">+ срок сдачи</button>';
-var c=d>=30?' g':d>=15?' y':' r';var t=d<0?'просрочено на '+(-d)+' '+plural(-d,'день','дня','дней'):d===0?'сдать сегодня':'осталось '+d+' '+plural(d,'день','дня','дней');
-return'<button type="button" class="pill'+c+'" data-act="editDl" data-id="'+o.id+'" aria-label="Изменить срок сдачи">'+t+' · до '+dshort(o.deadline)+'</button>'}
+function dlDays(o){if(!o.deadline||o.archived_at||o.status==='Оплачено')return null;var a=o.deadline.split('-'),b=today().split('-');return Math.round((Date.UTC(+a[0],+a[1]-1,+a[2])-Date.UTC(+b[0],+b[1]-1,+b[2]))/864e5)}
+function dlPill(o){if(o.archived_at||o.status==='Оплачено')return'';var d=dlDays(o);
+if(d===null)return'<button type="button" class="pill n" data-act="editDl" data-id="'+o.id+'">+ срок</button>';
+var c=d>=30?' g':d>=15?' y':' r';var t=d<0?'просрочено '+(-d)+' дн.':d===0?'сегодня':d+' дн.';
+return'<button type="button" class="pill'+c+'" data-act="editDl" data-id="'+o.id+'" aria-label="Срок сдачи: '+dshort(o.deadline)+'. Нажмите, чтобы изменить" title="Сдать до '+dshort(o.deadline)+'">'+t+'</button>'}
 function dlChips(){return'<div class="chips" style="margin-top:8px">'+[[3,'+3 дня'],[7,'+7 дней'],[14,'+14 дней'],[30,'+30 дней']].map(function(x){return'<button type="button" class="chip" data-chip="deadline" data-v="'+addDays(today(),x[0])+'">'+x[1]+'</button>'}).join('')+'<button type="button" class="chip" data-chip="deadline" data-v="">Без срока</button></div>'}
 function notifyLink(c){var d=digits(c.phone);if(!d)return'';var wd=d.length===11&&d[0]==='8'?'7'+d.slice(1):d;var t='Здравствуйте, '+(c.client_name||'')+'! Ваш автомобиль '+carLabel(c)+' готов, можно забирать. ROX Detailing';return'<a class="cl wa" target="_blank" rel="noopener" href="https://wa.me/'+wd+'?text='+encodeURIComponent(t)+'">'+ic('wa')+'Сообщить: готово</a>'}
 function orderCard(o){var c=S.maps.cars[o.client_car_id]||{},v=S.vp[o.service_id],sp=S.sp[o.staff_id],ar=o.archived_at;
