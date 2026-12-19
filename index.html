@@ -191,6 +191,7 @@ button.pill{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;font
 .log .lt{display:flex;justify-content:space-between;gap:10px;font-size:14.5px;color:var(--mu);align-items:center}
 .log .lm{font-size:16.5px;margin-top:3px;font-weight:600;word-break:break-word}
 .inv{display:grid;grid-template-columns:1fr 120px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.rv{padding:10px 0;border-bottom:1px solid var(--line)}.rv:last-child{border-bottom:0}.rv .rt{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-weight:700;font-size:16.5px}.rv .rs{font-size:14.5px;color:var(--mu);margin-top:3px;line-height:1.5}.gdisc{margin:10px 0 2px;padding:10px 12px;border-radius:12px;background:var(--card2);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .seg.w{display:flex;width:100%}.seg.w button{flex:1;padding:10px 6px}
 </style>
 </head>
@@ -265,7 +266,7 @@ S.sp={};S.staff.forEach(function(r){S.sp[r.id]=staffParse(r)});S.vp={};S.service
 function carLabel(c){return(c.make+' '+(c.model||'')).trim()}
 function orderPay(o){var p=S.sp[o.staff_id];if(!p)return 0;if(p.type==='f')return p.val;if(p.type==='m')return 0;return Number(o.price)*Number(o.pay_percent_snapshot||0)/100}
 async function fetchAll(t){var rows=[],off=0;for(;;){var r=await sb.from(t).select('*').order('id').range(off,off+999);if(r.error)throw r.error;rows=rows.concat(r.data);if(r.data.length<1000)break;off+=1000}return rows}
-async function loadAll(){var r=await Promise.all([fetchAll('services'),fetchAll('staff'),fetchAll('clients_cars'),fetchAll('stock_items'),fetchAll('orders'),sb.from('settings').select('*').eq('id',1).maybeSingle(),fetchAll('service_materials'),sb.from('audit_log').select('*').order('id',{ascending:false}).limit(300)]);
+async function loadAll(){var r=await Promise.all([fetchAll('services'),fetchAll('staff'),fetchAll('clients_cars'),fetchAll('stock_items'),fetchAll('orders'),sb.from('settings').select('*').eq('id',1).maybeSingle(),fetchAll('service_materials'),sb.from('audit_log').select('*').order('id',{ascending:false}).limit(1000)]);
 S.services=r[0];S.staff=r[1];S.cars=r[2];splitStock(r[3]);S.orders=r[4];if(r[5].data)S.settings=r[5].data;S.mats=r[6];S.audit=(r[7]&&r[7].data)||[];S.loaded=true;reindex()}
 var TABLE={services:'services',staff:'staff',cars:'clients_cars',stock:'stock_items',shop:'stock_items',orders:'orders'};
 var SHOP='🛒 ';
@@ -273,7 +274,7 @@ function splitStock(rows){S.stock=rows.filter(function(x){return x.name.indexOf(
 async function reloadKey(k){if(k==='stock'||k==='shop'){splitStock(await fetchAll('stock_items'))}else S[k]=await fetchAll(TABLE[k]);reindex()}
 async function save(k,values,id){var p=Object.assign({},values,{is_demo:false});var q=id?sb.from(TABLE[k]).update(p).eq('id',id):sb.from(TABLE[k]).insert(p);var r=await q.select().single();if(r.error)throw r.error;var row=r.data,a=S[k],i=a.findIndex(function(x){return x.id===row.id});if(i>=0)a[i]=row;else a.unshift(row);reindex();if(k==='orders')await reloadKey('stock');refreshAudit();return row}
 async function remove(k,id){var r=await sb.from(TABLE[k]).delete().eq('id',id);if(r.error)throw r.error;S[k]=S[k].filter(function(x){return x.id!==id});reindex();refreshAudit()}
-async function refreshAudit(){try{var r=await sb.from('audit_log').select('*').order('id',{ascending:false}).limit(300);if(r.data)S.audit=r.data;flagBadge()}catch(e){}}
+async function refreshAudit(){try{var r=await sb.from('audit_log').select('*').order('id',{ascending:false}).limit(1000);if(r.data)S.audit=r.data;flagBadge()}catch(e){}}
 function errText(e){var m=(e&&(e.message||e.error_description))||String(e);if(/foreign key/i.test(m))return'Нельзя удалить: это используется в заказах или услугах';if(/JWT|expired/i.test(m))return'Сессия истекла, войдите снова';if(/Failed to fetch|Load failed|NetworkError/i.test(m))return'Нет связи с интернетом';if(/duplicate/i.test(m))return'Такая запись уже есть';return m}
 var tt;function toast(m,bad){var t=$('#toast');t.innerHTML='<div class="toast'+(bad?' err':'')+'">'+esc(m)+'</div>';clearTimeout(tt);tt=setTimeout(function(){t.innerHTML=''},bad?4500:2200)}
 async function act(fn,ok){try{await fn();if(ok)toast(ok);return true}catch(e){toast(errText(e),true);return false}}
@@ -339,9 +340,56 @@ var rows=ctlRows(),lim=UI.ctl.lim;
 return head('Контроль','<button class="btn" data-act="invOpen">'+ic('box')+'Сверка склада</button>')
 +'<div class="grid g3"><div class="stat" style="--c:'+(n7?'var(--rd)':'var(--gr)')+'"><div class="sl">'+ic('shield')+'Подозрительное за 7 дней</div><div class="sv">'+n7+'</div><div class="ss">'+(n7?'смотрите список ниже':'всё чисто')+'</div></div>'
 +'<div class="stat" style="--c:'+(loss?'var(--rd)':'var(--gr)')+'"><div class="sl">'+ic('box')+'Склад: недостача за 30 дней</div><div class="sv">'+money(loss)+'</div><div class="ss">расход без причины и недостача при сверке</div></div></div>'
-+'<div class="note" style="margin:12px 0">Журнал ведёт сам сайт: его нельзя стереть или исправить. Видно, кто и когда менял цены, удалял заказы и брал товар со склада. Раз в неделю делайте «Сверку склада»: посчитайте остатки руками.</div>'
++revCard()+'<div class="note" style="margin:12px 0">Журнал ведёт сам сайт: его нельзя стереть или исправить. Видно, кто и когда менял цены, удалял заказы и брал товар со склада. Раз в неделю делайте «Сверку склада»: посчитайте остатки руками.</div>'
 +'<div class="chips" style="margin-bottom:12px">'+[['f','Подозрительное'],['a','Всё'],['o','Заказы'],['s','Склад'],['p','Цены и люди']].map(function(x){return'<button class="chip'+(UI.ctl.f===x[0]?' on':'')+'" data-cf="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>'
 +'<div class="card">'+(rows.length?rows.slice(0,lim).map(function(x){return'<div class="log'+(x.flag?' fl':'')+'"><div class="lt"><span>'+logTime(x.at)+' · '+actorName(x.actor)+'</span>'+(x.flag?'<span class="pill r">проверьте</span>':'')+'</div><div class="lm">'+logText(x)+'</div>'+(x.why?'<div class="rd" style="font-size:15px;font-weight:600">'+esc(x.why)+'</div>':'')+'</div>'}).join('')+more(Math.min(lim,rows.length),rows.length,'ctl'):'<div class="empty">'+ic('shield')+'<div style="font-size:19px;font-weight:700;color:var(--tx)">'+(UI.ctl.f==='f'?'Подозрительного нет':'Записей пока нет')+'</div>'+(UI.ctl.f==='f'?'<div>Всё в порядке</div>':'')+'</div>')+'</div>'}};
+
+function grpOrders(cid){return S.orders.filter(function(o){return o.client_car_id===cid&&!o.archived_at&&o.status!=='Оплачено'})}
+function grpCalc(ords,mode,raw){var v=Number(raw)||0,L=0,res={err:''};
+var it=ords.map(function(o){var li=Number(o.list_price!=null?o.list_price:o.price)||0;L+=li;return{o:o,li:li}});
+var F=L;
+if(mode==='p'){if(raw==='')res.err='Введите размер скидки';else if(v>100||v<0)res.err='Скидка должна быть от 0 до 100%';else F=Math.round(L*(1-v/100))}
+else if(mode==='s'){if(raw==='')res.err='Введите сумму, которую клиент платит за всё';else if(v<0)res.err='Сумма не может быть отрицательной';else if(v>L)res.err='Сумма больше цены по прайсу ('+money(L)+')';else F=v}
+var left=F,pay=0,cost=0,fix=0,pcw=0;
+it.forEach(function(x,i){var o=x.o,fin=i===it.length-1?left:Math.round(F*(L>0?x.li/L:0));left-=fin;x.fin=fin;
+var svc=S.maps.services[o.service_id],sp=S.sp[o.staff_id],lk=o.materials_deducted,c=lk?Number(o.cost_snapshot||0):(svc?Number(svc.cost):0),p=0;
+if(sp){if(sp.type==='p'){var pc=lk?Number(o.pay_percent_snapshot||0):sp.val;p=fin*pc/100;pcw+=pc*(L>0?x.li/L:0)/100}else if(sp.type==='f'){p=sp.val;fix+=sp.val}}
+pay+=Math.round(p);cost+=c});
+res.items=it;res.L=L;res.F=F;res.disc=Math.max(0,L-F);res.pay=pay;res.cost=cost;res.profit=F-cost-pay;res.mg=F>0?Math.round(res.profit/F*100):0;
+var den=.7-pcw;var mf=den>0?(cost+fix)/den:0;res.minF=isFinite(mf)?Math.ceil(mf/100)*100:0;return res}
+function grpModal(cid){var ords=grpOrders(cid),c=S.maps.cars[cid]||{};if(!ords.length)return toast('Нет заказов в работе по этой машине',true);
+var cur=ords.reduce(function(a,o){return a+Number(o.price)},0),has=ords.some(function(o){return Number(o.discount)>0});
+openModal('<h3>Скидка на всё</h3><div class="mu" style="margin-top:6px">'+esc(c.client_name||'')+' · '+esc(carLabel(c))+'. Скидка делится между услугами пропорционально цене.</div>'
++'<div style="margin-top:10px">'+ords.map(function(o){var v=S.vp[o.service_id];return'<div class="r" style="display:flex;justify-content:space-between;gap:10px;padding:4px 0"><span>'+esc(v?v.title:'Услуга')+'</span><b style="white-space:nowrap">'+money(Number(o.list_price!=null?o.list_price:o.price))+'</b></div>'}).join('')+'</div>'
++'<form id="gf" autocomplete="off"><label class="f">Скидка клиенту</label><div class="seg w" id="gmode">'+[['n','Без скидки'],['p','В процентах'],['s','Своя сумма']].map(function(x){return'<button type="button" data-gm="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>'
++'<div id="gwrap" class="hide"><label class="f" id="glab"></label><input name="gval" type="number" inputmode="decimal" min="0" step="any" value="'+(has?cur:'')+'"><div class="chips hide" id="gchips" style="margin-top:8px">'+[5,10,15,20,30].map(function(p){return'<button type="button" class="chip" data-gp="'+p+'">'+p+'%</button>'}).join('')+'</div></div><div class="dsc" id="gcalc"></div><div class="err" id="merr"></div><div class="mf"><button type="button" class="btn gh" data-x="c">Отмена</button><button class="btn" type="submit">Применить</button></div></form>',function(m){
+var mode=has?'s':'n';
+function setMode(x){mode=x;m.querySelectorAll('#gmode button').forEach(function(b){b.classList.toggle('on',b.dataset.gm===x)});m.querySelector('#gwrap').classList.toggle('hide',x==='n');m.querySelector('#gchips').classList.toggle('hide',x!=='p');m.querySelector('#glab').textContent=x==='p'?'Скидка, %':'Сколько клиент платит за всё, ₸'}
+function draw(){var r=grpCalc(ords,mode,m.querySelector('[name=gval]').value),box=m.querySelector('#gcalc');var cls=r.profit<0?'bad':r.mg<30?'warn':'okk',msg;
+if(r.profit<0)msg='<span class="rd">Вы работаете в минус.</span>'+(r.minF?' Чтобы не было убытка, цена за всё не ниже '+money(r.minF)+'.':'');
+else if(r.mg<30)msg='<span class="gd">Заработок маленький: маржа '+r.mg+'%.</span>'+(r.minF&&r.minF<r.L?' Чтобы маржа была 30%, цена за всё не ниже '+money(r.minF)+' (скидка до '+Math.floor((1-r.minF/r.L)*100)+'%).':'');
+else msg='<span class="gr">Нормальный заработок: маржа '+r.mg+'%.</span>';
+if((r.profit<0||r.mg<30)&&r.minF&&r.minF<r.L&&r.minF>r.F)msg+=' <button type="button" class="chip" data-gmin="'+r.minF+'">Поставить '+money(r.minF)+'</button>';
+var H='<div class="r big"><span>Клиент платит за всё</span><b>'+money(r.F)+'</b></div>'+(r.disc>0?'<div class="r"><span class="mu">Скидка</span><span class="gd"><b>−'+money(r.disc)+'</b> ('+(Math.round(r.disc/r.L*1000)/10)+'%)</span></div>':'')+'<div class="r"><span class="mu">Мастерам</span><b>'+money(r.pay)+'</b></div><div class="r"><span class="mu">Материалы</span><b>'+money(r.cost)+'</b></div><div class="r big"><span>Вам останется</span><b class="'+(r.profit<0?'rd':r.mg<30?'gd':'gr')+'">'+money(r.profit)+'</b></div><div class="msg">'+msg+'</div>';
+box.className='dsc '+cls;if(box._h!==H){box._h=H;box.innerHTML=H}return r}
+m.addEventListener('input',draw);
+m.addEventListener('click',function(ev){var b=ev.target.closest('[data-gm],[data-gp],[data-gmin],[data-x]');if(!b)return;var gv=m.querySelector('[name=gval]');
+if(b.dataset.x==='c'){closeModal();return}
+if(b.dataset.gm){setMode(b.dataset.gm);gv.value=''}else if(b.dataset.gp){setMode('p');gv.value=b.dataset.gp}else if(b.dataset.gmin){setMode('s');gv.value=b.dataset.gmin}draw()});
+m.querySelector('#gf').addEventListener('submit',async function(ev){ev.preventDefault();var er=m.querySelector('#merr'),btn=m.querySelector('[type=submit]');er.textContent='';var r=draw();if(r.err){er.textContent=r.err;return}
+if(r.profit<0&&!(await confirmBox('При такой цене вы получите убыток: '+money(r.profit)+'. Применить всё равно?','Применить')))return;
+btn.disabled=true;try{for(var i=0;i<r.items.length;i++){var x=r.items[i];await save('orders',{price:x.fin,list_price:x.li,discount:Math.max(0,x.li-x.fin)},x.o.id)}closeModal();toast(r.disc>0?'Скидка применена: '+money(r.disc):'Скидка снята');render()}catch(e){er.textContent=errText(e);btn.disabled=false}});
+setMode(mode);draw()})}
+function revCard(){var t=Date.now()-30*864e5,g={},last=0;
+S.audit.forEach(function(x){if(x.action!=='stock_move')return;var d=x.details||{},at=new Date(x.at).getTime();if(d.reason==='inventory'&&at>last)last=at;if(at<t)return;var k=x.label||'?',o=g[k]||(g[k]={n:k,u:d.unit||'',inn:0,ord:0,off:0,waste:0,sh:0,over:0,v:0}),q=Number(d.delta)||0,v=Number(d.value)||0;
+if(q>0){if(d.reason==='inventory')o.over+=q;else o.inn+=q;return}q=-q;
+if(d.reason==='order')o.ord+=q;else if(d.reason==='waste'){o.waste+=q;o.v+=v}else if(d.reason==='inventory'){o.sh+=q;o.v+=v}else{o.off+=q;o.v+=v}});
+var rows=Object.keys(g).map(function(k){return g[k]}).filter(function(o){return o.off+o.waste+o.sh>0}).sort(function(a,b){return b.v-a.v}),tot=rows.reduce(function(a,o){return a+o.v},0);
+var ago=last?Math.floor((Date.now()-last)/864e5):null;
+return'<div class="card" style="margin-top:12px"><h3>Авто-ревизия склада за 30 дней</h3><div class="mu" style="margin-bottom:6px">Сайт сам сверяет приход, расход по заказам и всё остальное. Здесь только то, что ушло мимо заказов, в брак или не нашлось при пересчёте.</div>'
++'<div class="rv"><div class="rt"><span>'+(rows.length?'Потери/расход мимо заказов':'Расхождений нет')+'</span><b class="'+(tot?'rd':'gr')+'">'+money(tot)+'</b></div><div class="rs">Последняя ручная сверка: '+(ago===null?'ни разу':ago===0?'сегодня':ago+' '+plural(ago,'день','дня','дней')+' назад')+(ago===null||ago>14?' · пора пересчитать склад руками (кнопка «Сверка склада»)':'')+'</div></div>'
++rows.slice(0,15).map(function(o){var bad=o.sh>0||(o.ord>0?o.off/o.ord>.2:o.off>0),parts=[];if(o.ord)parts.push('по заказам −'+o.ord);if(o.off)parts.push('вне заказов −'+o.off);if(o.waste)parts.push('брак −'+o.waste);if(o.sh)parts.push('недостача при сверке −'+o.sh);if(o.inn)parts.push('приход +'+o.inn);
+return'<div class="rv"><div class="rt"><span>'+esc(o.n)+' '+(bad?'<span class="pill r">проверьте</span>':'<span class="pill y">внимание</span>')+'</span><span>'+money(o.v)+'</span></div><div class="rs">'+parts.join(' · ')+' '+esc(o.u)+'</div></div>'}).join('')+'</div>'}
 function invModal(){var l=S.stock.slice().sort(function(a,b){return a.name.localeCompare(b.name,'ru')});
 openModal('<h3>Сверка склада</h3><div class="mu" style="margin-top:6px">Посчитайте, сколько реально лежит, и впишите число. Пустые строки пропускаются. Разница попадёт в журнал.</div><form id="inf" autocomplete="off">'+(l.length?l.map(function(s){return'<div class="inv"><div><b>'+esc(s.name)+'</b><div class="mu" style="font-size:14.5px">в системе: '+Number(s.quantity)+' '+esc(s.unit)+'</div></div><input type="number" inputmode="decimal" min="0" step="any" data-inv="'+s.id+'" placeholder="по факту"></div>'}).join(''):'<div class="mu">Склад пуст</div>')+'<div class="err" id="merr"></div><div class="mf"><button type="button" class="btn gh" data-x="c">Отмена</button><button class="btn" type="submit">Записать сверку</button></div></form>',function(m){
 m.addEventListener('click',function(e){var b=e.target.closest('[data-x]');if(b&&b.dataset.x==='c')closeModal()});
@@ -429,6 +477,7 @@ ids.sort(function(a,b){var ca=S.maps.cars[a]||{},cb=S.maps.cars[b]||{};return(ca
 return'<div class="mu" style="margin:0 0 10px">Машин в работе: '+ids.length+'</div><div class="grid gl">'+ids.map(function(id){var c=S.maps.cars[id]||{},l=g[id].sort(function(a,b){return a.date<b.date?-1:1}),tot=l.reduce(function(a,o){return a+Number(o.price)},0),rdy=l.some(function(o){return o.status==='Готово'});
 return'<div class="item"><div class="t"><div><div class="nm">'+esc(c.client_name||'Клиент удалён')+'</div><div class="sb">'+esc(c.make?carLabel(c):'')+(c.plate?' · '+esc(c.plate):'')+'</div></div><div class="pr">'+money(tot)+'</div></div>'
 +l.map(function(o){var v=S.vp[o.service_id],sp=S.sp[o.staff_id];return'<div class="ln"><div class="ln-t"><b>'+esc(v?v.title:'Услуга удалена')+'</b><span class="mu">'+money(o.price)+' · '+esc(sp?sp.name:'—')+' · '+dshort(o.date)+'</span>'+(dlPill(o)?'<div style="margin-top:6px">'+dlPill(o)+'</div>':'')+'</div><select class="stsel" data-ost="'+o.id+'" aria-label="Статус">'+STS.map(function(s){return'<option'+(s===o.status?' selected':'')+'>'+s+'</option>'}).join('')+'</select><button class="ib" data-act="dropOrder" data-id="'+o.id+'" aria-label="Убрать услугу">'+ic('x')+'</button></div>'}).join('')
++(l.length>1||l.some(function(o){return Number(o.discount)>0})?'<div class="gdisc"><div><b>Всего: '+money(tot)+'</b>'+(function(){var d=l.reduce(function(a,o){return a+Number(o.discount||0)},0);return d>0?'<div class="mu" style="font-size:14.5px">скидка '+money(d)+'</div>':''})()+'</div><button class="btn gh sm" data-act="carDisc" data-id="'+id+'">Скидка на всё</button></div>':'')
 +'<div class="acts">'+contact(c.phone)+(rdy?notifyLink(c):'')+'</div><div class="acts"><button class="btn sm" data-act="carOrder" data-id="'+id+'">'+ic('plus')+'Добавить услугу</button></div></div>'}).join('')+'</div>'}
 function ordBody(){return UI.ord.view==='c'?carsWork():ordersList()}
 function ordersList(){var l=orderFilter(),lim=UI.ord.lim;if(!l.length)return empty('orders',S.orders.length?'Ничего не найдено':'Заказов пока нет',S.orders.length?'Измените поиск или фильтры':'Нажмите «+», чтобы добавить первый заказ');
@@ -565,6 +614,7 @@ logoutAll:async function(){var ok=await confirmBox('Выйти на всех у�
 theme:function(){var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;lset('rox-theme',t);var m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f4f2ea':'#0b0b0f';shell();setActive();render()},
 newOrder:function(){if(!S.cars.length)return toast('Сначала добавьте клиента в разделе «Авто»',true);if(!S.services.length)return toast('Сначала добавьте услугу',true);if(!S.staff.length)return toast('Сначала добавьте сотрудника',true);orderModal(null)},
 editOrder:function(el){orderModal(S.orders.find(function(o){return o.id===el.dataset.id}))},
+carDisc:function(el){grpModal(el.dataset.id)},
 carOrder:function(el){if(!S.services.length||!S.staff.length)return toast('Нужны услуга и сотрудник',true);orderModal(null,el.dataset.id)},
 newCar:function(){carModal(null)},editCar:function(el){carModal(S.maps.cars[el.dataset.id])},
 newSvc:function(){svcModal(null)},editSvc:function(el){svcModal(S.maps.services[el.dataset.id])},
